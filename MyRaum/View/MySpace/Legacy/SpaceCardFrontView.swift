@@ -77,11 +77,12 @@ struct SpaceCardBackground: View {
 //핀 아이콘 + 장소명
 struct SpaceLocationLabel: View {
     let comment: String
+    var fontSize: CGFloat = 18
 
     var body: some View {
         Label {
             Text(comment)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundStyle(Color.white)
         } icon: {
             Image("locationpin")

@@ -77,6 +77,8 @@ private struct CustomNavigationBarModifier<Trailing: View>: ViewModifier {
                             .font(.title2)
                             .bold()
                             .fixedSize()
+                            //툴바 항목의 최소 너비보다 짧은 타이틀(예: 지도)이 가운데로 밀리지 않도록 왼쪽에 붙임
+                            .frame(minWidth: 60, alignment: .leading)
                     }
                     .hiddenSharedBackground()
                 }

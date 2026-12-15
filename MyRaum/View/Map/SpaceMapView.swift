@@ -18,12 +18,46 @@ struct SpaceMapView: View {
     @State private var selectedPin: MapPin?
     @State private var camera = MapCameraTracker()
 
+    //지도 밖에 둔 현위치 버튼을 지도와 연결하기 위한 범위
+    @Namespace private var mapScope
+
     var body: some View {
         let pins = mapPins
 
+        //지도를 그대로 두면 상단 툴바에 경계선이 있는 불투명한 블러 띠가 생기므로
+        //스크롤되지 않는 스크롤 뷰에 넣어 다른 탭처럼 툴바 아래가 부드럽게 흐려지도록 함
+        //지도는 화면 전체에 그리고, 지도 버튼은 safeAreaPadding으로 툴바와 탭바를 피해 배치
+        GeometryReader { geometry in
+            ScrollView {
+                mapContent(pins: pins)
+                    .safeAreaPadding(.top, geometry.safeAreaInsets.top)
+                    .safeAreaPadding(.bottom, geometry.safeAreaInsets.bottom)
+                    .frame(
+                        width: geometry.size.width,
+                        height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+                    )
+            }
+            .scrollDisabled(true)
+            .ignoresSafeArea()
+        }
+        .customNavigationBar(title: "지도", showsBackButton: false)
+        .sheet(item: $selectedPin) { pin in
+            switch pin.card {
+            case .record(let record):
+                SpaceRecordDetailView(record: record)
+            case .legacy(let space):
+                MySpaceDetailView(space: space)
+            }
+        }
+    }
+}
+
+private extension SpaceMapView {
+    //지도와 카드, 지도 버튼, 빈 화면 안내
+    func mapContent(pins: [MapPin]) -> some View {
         MapReader { proxy in
             //카메라 위치를 바인딩하지 않아야 지도를 움직일 때마다 카드 이미지를 다시 그리지 않음
-            Map(initialPosition: .automatic) {
+            Map(initialPosition: .automatic, scope: mapScope) {
                 //MapKit은 겹친 카드를 그리는 순서와 탭을 받는 카드가 서로 다를 수 있어서
                 //카드는 MapPinLayer에서 직접 그리고, 지도에는 처음 화면에 카드가 모두 보이도록 빈 영역만 둠
                 ForEach(pins) { pin in
@@ -46,8 +80,8 @@ struct SpaceMapView: View {
                 }
             }
         }
+        //현위치 버튼은 mapControls에 넣으면 시스템이 우측 상단에 고정하므로 따로 우측 하단에 둠
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
         }
@@ -56,24 +90,15 @@ struct SpaceMapView: View {
                 emptyView
             }
         }
-        //지도는 스크롤 뷰가 아니라 scrollEdgeEffectStyle이 적용되지 않으므로
-        //다른 탭 화면처럼 상단 툴바 아래가 서서히 불투명해지도록 그라데이션을 직접 덮음
-        .overlay(alignment: .top) {
-            TopEdgeGradient()
+        .overlay(alignment: .bottomTrailing) {
+            MapUserLocationButton(scope: mapScope)
+                .mapControlButtonStyle()
+                .padding(.trailing, 16)
+                .padding(.bottom, 16)
         }
-        .customNavigationBar(title: "지도", showsBackButton: false)
-        .sheet(item: $selectedPin) { pin in
-            switch pin.card {
-            case .record(let record):
-                SpaceRecordDetailView(record: record)
-            case .legacy(let space):
-                MySpaceDetailView(space: space)
-            }
-        }
+        .mapScope(mapScope)
     }
-}
 
-private extension SpaceMapView {
     //위치 정보가 있는 공간 카드만 표시 (이전 카드 포함)
     var mapPins: [MapPin] {
         let recordPins = records.compactMap { record in
@@ -245,50 +270,23 @@ private struct MapPinView: View {
     }
 }
 
+private extension View {
+    //지도 밖에 둔 버튼은 지도 기본 버튼의 배경이 없으므로 같은 모양의 원형 배경을 줌
+    @ViewBuilder
+    func mapControlButtonStyle() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+        } else {
+            buttonBorderShape(.circle)
+                .background(.regularMaterial, in: Circle())
+        }
+    }
+}
+
 #Preview {
     NavigationStack {
         SpaceMapView()
     }
     .modelContainer(for: [SpaceRecord.self, SpaceData.self], inMemory: true)
-}
-
-//화면 맨 위에서 상단 툴바 아래까지 서서히 투명해지는 그라데이션
-//불투명하게 유지하는 구간 없이 투명도가 코사인 곡선을 따라 변하도록 해서 어디에도 경계선이 보이지 않음
-private struct TopEdgeGradient: View {
-    //툴바 아래로 그라데이션이 이어지는 길이
-    private let fadeHeight: CGFloat = 60
-
-    //화면 맨 위의 불투명도 (지도가 비쳐 보이도록 완전히 덮지 않음)
-    private let maxOpacity: Double = 0.7
-
-    //곡선을 표현하는 색 지점의 개수
-    private let stopCount = 16
-
-    var body: some View {
-        GeometryReader { proxy in
-            //화면 맨 위에서 툴바 아래까지의 거리
-            let barHeight = proxy.frame(in: .global).minY + proxy.safeAreaInsets.top
-            let totalHeight = barHeight + fadeHeight
-
-            LinearGradient(
-                stops: stops,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: totalHeight)
-            .offset(y: -barHeight)
-        }
-        .allowsHitTesting(false)
-    }
-
-    //화면 맨 위부터 끝까지 코사인 곡선으로 투명해짐
-    private var stops: [Gradient.Stop] {
-        let background = Color(.systemBackground)
-
-        return (0...stopCount).map { index in
-            let progress = Double(index) / Double(stopCount)
-            let opacity = maxOpacity * (1 + cos(.pi * progress)) / 2
-            return .init(color: background.opacity(opacity), location: progress)
-        }
-    }
 }

@@ -44,9 +44,19 @@ struct SpaceThumbnailView<Background: View>: View {
     @ViewBuilder
     private var titleLabel: some View {
         if let title, !title.isEmpty {
-            SpaceLocationLabel(comment: title)
-                .lineLimit(1)
-                .frame(width: width - 20)
+            //장소명이 잘리지 않도록 기본 크기 → 작은 크기 한 줄 → 작은 크기 두 줄 순서로 들어가는 모양을 사용
+            ViewThatFits(in: .horizontal) {
+                SpaceLocationLabel(comment: title)
+                    .lineLimit(1)
+
+                SpaceLocationLabel(comment: title, fontSize: 15)
+                    .lineLimit(1)
+
+                SpaceLocationLabel(comment: title, fontSize: 15)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: width - 20)
         }
     }
 }

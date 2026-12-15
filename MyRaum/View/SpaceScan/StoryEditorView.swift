@@ -29,6 +29,7 @@ struct StoryEditorView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var editingElementID: UUID?
     @State private var editingText: String = ""
+    private static let maxLocationLength = 15
     @State private var activeElementID: UUID?
     @State private var dragStartPosition: CGPoint?
     @State private var pinchStartScale: CGFloat?
@@ -532,6 +533,19 @@ private extension StoryEditorView {
                         //입력창이 나타난 뒤에 포커스를 줘야 키보드가 올라옴
                         isTextFieldFocused = true
                     }
+                    .onChange(of: editingText) { _, newValue in
+                        //장소명은 보관함 카드에서 잘리지 않도록 글자 수를 제한
+                        if kind == .location, newValue.count > Self.maxLocationLength {
+                            editingText = String(newValue.prefix(Self.maxLocationLength))
+                        }
+                    }
+                }
+
+                if kind == .location {
+                    Text("\(editingText.count)/\(Self.maxLocationLength)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.6))
+                        .padding(.top, 4)
                 }
 
                 Spacer()
@@ -549,7 +563,12 @@ private extension StoryEditorView {
     //내용을 모두 지우면 요소도 삭제
     func finishEditing() {
         guard let id = editingElementID else { return }
-        let text = editingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = editingText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        //한글 조합 중에는 입력 제한이 늦게 걸릴 수 있어 저장할 때 한 번 더 자름
+        if draft.element(id: id)?.kind == .location {
+            text = String(text.prefix(Self.maxLocationLength))
+        }
 
         if text.isEmpty {
             draft.remove(id: id)
