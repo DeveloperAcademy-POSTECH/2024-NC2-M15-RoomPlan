@@ -44,7 +44,8 @@ enum FurnitureObjectScene {
 actor FurnitureThumbnailRenderer {
     static let shared = FurnitureThumbnailRenderer()
 
-    private var cache: [Key: UIImage] = [:]
+    //가구 크기를 수정하면 이전 크기의 이미지는 새 이미지로 바꿈
+    private var cache: [Key: (size: SIMD3<Float>, image: UIImage)] = [:]
     private lazy var renderer: SCNRenderer? = MTLCreateSystemDefaultDevice().map { SCNRenderer(device: $0, options: nil) }
 
     private struct Key: Hashable {
@@ -56,8 +57,8 @@ actor FurnitureThumbnailRenderer {
     func thumbnail(for object: FurnitureObject, pointSize: CGFloat, scale: CGFloat) -> UIImage? {
         let pixelSize = Int((pointSize * scale).rounded())
         let key = Key(source: object.source, pixelSize: pixelSize)
-        if let image = cache[key] {
-            return image
+        if let cached = cache[key], cached.size == object.size {
+            return cached.image
         }
         guard pixelSize > 0, let renderer else { return nil }
 
@@ -75,7 +76,7 @@ actor FurnitureThumbnailRenderer {
 
         guard let cgImage = snapshot.cgImage else { return nil }
         let image = UIImage(cgImage: cgImage, scale: scale, orientation: .up)
-        cache[key] = image
+        cache[key] = (object.size, image)
         return image
     }
 }

@@ -16,6 +16,11 @@ struct FurnitureObjectThumbnail: View {
 
     @State private var image: UIImage?
 
+    private struct RenderID: Equatable {
+        let source: FurnitureSource
+        let size: SIMD3<Float>
+    }
+
     var body: some View {
         ZStack {
             if let image {
@@ -30,8 +35,10 @@ struct FurnitureObjectThumbnail: View {
             }
         }
         .frame(width: size, height: size)
-        .task(id: object.id) {
+        //오브젝트 탭에서 크기를 수정하면 이미지를 다시 만듦
+        .task(id: RenderID(source: object.source, size: object.size)) {
             let rendered = await FurnitureThumbnailRenderer.shared.thumbnail(for: object, pointSize: size, scale: displayScale)
+            guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) {
                 image = rendered
             }

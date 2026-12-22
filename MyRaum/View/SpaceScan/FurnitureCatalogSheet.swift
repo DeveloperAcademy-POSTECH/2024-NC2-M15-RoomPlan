@@ -77,7 +77,8 @@ private extension FurnitureCatalogSheet {
 
                 Text(object.name)
                     .font(.caption.weight(.semibold))
-                    .lineLimit(1)
+                    //긴 이름의 글자가 작아져도 셀 높이가 같도록 한 줄 높이를 유지
+                    .lineLimit(1, reservesSpace: true)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
